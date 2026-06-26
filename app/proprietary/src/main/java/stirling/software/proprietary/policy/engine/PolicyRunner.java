@@ -20,6 +20,7 @@ import stirling.software.proprietary.policy.model.PolicyRun;
 import stirling.software.proprietary.policy.model.PolicyRunStatus;
 import stirling.software.proprietary.policy.progress.PolicyProgressListener;
 import stirling.software.proprietary.policy.source.Source;
+import stirling.software.proprietary.policy.source.SourceDocCounter;
 import stirling.software.proprietary.policy.source.SourceStore;
 
 /**
@@ -36,6 +37,7 @@ public class PolicyRunner {
     private final PolicyEngine policyEngine;
     private final List<InputSource> inputSources;
     private final SourceStore sourceStore;
+    private final SourceDocCounter docCounter;
 
     /**
      * Trigger entry point. Pulls every referenced source; each yielded unit becomes its own run so
@@ -63,7 +65,8 @@ public class PolicyRunner {
                         policy.id());
                 continue;
             }
-            pullAndRun(policy, source.toInputSpec());
+            long docsFed = pullAndRun(policy, source.toInputSpec());
+            docCounter.record(sourceId, docsFed);
         }
     }
 
@@ -79,14 +82,15 @@ public class PolicyRunner {
         return policyEngine.submit(definition, inputs, listener);
     }
 
-    private void pullAndRun(Policy policy, InputSpec spec) {
+    /** Resolves the source and starts a run per unit; returns the number of documents fed. */
+    private long pullAndRun(Policy policy, InputSpec spec) {
         InputSource source = sourceFor(spec);
         if (source == null) {
             log.warn(
                     "No input source for type '{}' (policy {}); skipping",
                     spec.type(),
                     policy.id());
-            return;
+            return 0;
         }
         List<ResolvedInput> work;
         try {
@@ -97,11 +101,14 @@ public class PolicyRunner {
                     spec.type(),
                     policy.id(),
                     e.getMessage());
-            return;
+            return 0;
         }
+        long docsFed = 0;
         for (ResolvedInput unit : work) {
             startRun(policy, unit.inputs(), unit.onComplete());
+            docsFed += unit.inputs().primary().size();
         }
+        return docsFed;
     }
 
     private void startRun(Policy policy, PolicyInputs inputs, Consumer<Boolean> onComplete) {
