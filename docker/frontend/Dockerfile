@@ -16,7 +16,7 @@ COPY frontend .
 RUN npx vite build
 
 # Production stage
-FROM nginx:alpine@sha256:b0f7830b6bfaa1258f45d94c240ab668ced1b3651c8a222aefe6683447c7bf55
+FROM nginx:alpine@sha256:54f2a904c251d5a34adf545a72d32515a15e08418dae0266e23be2e18c66fefa
 
 # Copy built files from build stage
 COPY --from=build /app/dist /usr/share/nginx/html
